@@ -4,6 +4,21 @@ All notable changes to PlatyPeer in this repository.
 
 ## Unreleased
 
+### Checklist "addressed" marking + Minor checklist comments no longer lost
+- **Fix:** Major/Minor buttons were toggles. Re-tapping the already-lit
+  **Minor** on a checklist card in Second read silently untagged it, so it was
+  held out of the report. They now act as radio buttons (re-tapping keeps the
+  weight). The composer's Weight buttons behave the same; re-tapping Minor no
+  longer falls back to the suggested Major.
+- Checklist items that already have a comment are marked **✓ Addressed · No/
+  Unclear/Yes/N-A** in the question list, with a progress bar
+  (`3 of 13 items addressed`) that turns into "✓ All items addressed —
+  checklist complete" when done.
+- After **Add comment**, a green confirmation says where the item went
+  (e.g. `✓ iAIMS I1 addressed — joins the report as MINOR · Methods`) and the
+  composer jumps to the next unaddressed item.
+- Re-selecting an addressed item shows "Already addressed" in the status line.
+
 ### Mapped No/Unclear report sentences for every checklist item (`43a14cb`)
 - Every checklist item (67 across 8 lists) now carries pre-written `no` / `unclear`
   report sentences, e.g. No → "The authors did not use an external test

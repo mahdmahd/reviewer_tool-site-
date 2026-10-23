@@ -554,6 +554,18 @@ select.inp{cursor:pointer;appearance:none;background-image:linear-gradient(45deg
 .ckq{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:start;width:100%;text-align:left;background:var(--card);border:1px solid var(--hair);padding:9px 10px;cursor:pointer;font-family:var(--f-text);transition:all var(--t-fast) linear}
 .ckq:hover{border-color:var(--ink-3)}
 .ckq.is-sel{border-color:var(--ultra);background:var(--ultra-wash);outline:2px solid var(--ultra);outline-offset:-2px}
+.ckq.is-done{background:var(--paper);border-color:var(--rule)}
+.ckq.is-done .ckq-t{color:var(--ink-3)}
+.ckq-tick{display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;background:#1F7A4D;color:#fff;font-size:10px;margin-right:5px;vertical-align:1px}
+.ckq-done{display:block;margin-top:3px;font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#1F7A4D}
+.ckprog{margin:12px 0 4px}
+.ckprog-t{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:11px;color:var(--ink-2);margin-bottom:5px}
+.ckprog-bar{height:6px;background:var(--hair);overflow:hidden}
+.ckprog-bar i{display:block;height:100%;background:#1F7A4D;transition:width .35s ease-out}
+.ckprog.is-complete .ckprog-t{color:#1F7A4D;font-weight:700}
+.ckflash{margin-top:10px;padding:8px 10px;border:1px solid #1F7A4D;background:#E8F4EC;color:#1F5C3B;font-family:var(--f-mono);font-size:11.5px;animation:ckflash .5s ease-out}
+@keyframes ckflash{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ckflash{animation:none}.ckprog-bar i{transition:none}}
 .ckq-code{font-family:var(--f-mono);font-size:11px;font-weight:700;color:var(--ultra-ink)}
 .ckq-t{font-size:13.5px;line-height:1.45;color:var(--ink)}
 .ckdetail{border-left:3px solid var(--ai);background:#FBFAFE;padding:10px 12px;margin-top:10px;font-size:13.5px;line-height:1.55;color:var(--ink)}
@@ -1169,12 +1181,27 @@ function ckSync(){
   if(!CKUI.answer)CKUI.answer="No";
   return {sel,items,it:it||{q:"",hint:"",code:"",src:"",sev:"major",sec:"Methods"}};
 }
+/* itemId → answer of the latest non-struck comment for that item in this list ("addressed") */
+function ckDoneMap(listId){
+  const m={};
+  allComments().forEach(c=>{if(c.kind==="checklist"&&c.checklist&&c.checklist.listId===listId&&c.status!=="rejected")m[c.checklist.itemId]=c.checklist.answer||"";});
+  return m;
+}
+function ckProgressHTML(listId,items){
+  const done=ckDoneMap(listId),n=items.filter(x=>done[x.id]!==undefined).length,t=items.length;
+  const pct=t?Math.round(n/t*100):0;
+  return '<div class="ckprog'+(t&&n===t?" is-complete":"")+'"><div class="ckprog-t">'+
+    '<span>'+(t&&n===t?'✓ All '+t+' items addressed — '+esc(ckAbbr(listId))+' checklist complete':'<b>'+n+'</b> of '+t+' items addressed')+'</span>'+
+    '<span>'+pct+'%</span></div><div class="ckprog-bar"><i style="width:'+pct+'%"></i></div></div>';
+}
 function ckCur(){const s=ckSel(),items=ckItemsOf(s);return items.find(x=>x.id===CKUI.item)||items[0]||{sev:"major",sec:"Methods"};}
 function ckStatusText(){
   const it=ckCur();
+  const prev=ckDoneMap(ckSel())[it.id];
   const ans=CKUI.answer||"No",cls=CKUI.cls||it.sev||"major";
   const where=(ans==="No"||ans==="Unclear")?("→ joins the report as <b>"+esc(cls.toUpperCase())+"</b>"):("→ stays here, out of the report");
-  return 'Selected <b>'+esc(ckAbbr(ckSel())+' '+(it.code||""))+'</b> · Answer <b>'+esc(ans)+'</b> · Weight <b>'+esc(cls.toUpperCase())+'</b> '+where;
+  return 'Selected <b>'+esc(ckAbbr(ckSel())+' '+(it.code||""))+'</b> · Answer <b>'+esc(ans)+'</b> · Weight <b>'+esc(cls.toUpperCase())+'</b> '+where+
+    (prev!==undefined?'<br>✓ Already addressed (answered '+esc(prev)+') — adding again creates a second comment.':'');
 }
 function ckPicker(){
   const secs=sectionsList();
@@ -1188,15 +1215,18 @@ function ckPicker(){
   if(!open)return h+'</div>';
   const {sel,items,it}=ckSync();
   const q=(CKUI.q||"").toLowerCase();
+  const done=ckDoneMap(sel);
   const shown=items.filter(x=>!q||((x.code||"")+" "+(x.q||"")+" "+(x.hint||"")).toLowerCase().includes(q));
   h+='<div class="capture-row full" style="margin-top:12px"><div class="f"><label for="cklistsel">Checklist</label>'+
     '<select class="inp" id="cklistsel">'+CK_REG.map(r=>'<option value="'+r.id+'"'+(sel===r.id?" selected":"")+'>'+esc(r.name)+(r.recommended?" — RECOMMENDED":"")+'</option>').join("")+'</select></div></div>';
+  h+=ckProgressHTML(sel,items);
   h+='<div class="capture-row full"><div class="f"><label for="ckq">Find a question</label>'+
     '<input class="inp" id="ckq" placeholder="Type to filter, e.g. leakage, test set…" value="'+esc(CKUI.q||"")+'" autocomplete="off"></div></div>';
   h+='<div class="capture-row full"><div class="f"><label>Question — <span id="ckqcount">'+shown.length+'</span> of '+items.length+'</label>'+
     '<div class="ckq-list" id="ckqlist">'+
-    (shown.length?shown.map(x=>'<button type="button" class="ckq'+(x.id===CKUI.item?" is-sel":"")+'" data-ckq="'+esc(x.id)+'" data-qtext="'+esc(((x.code||"")+" "+(x.q||"")+" "+(x.hint||"")).toLowerCase())+'">'+
-      '<span class="ckq-code">'+esc(x.code||"")+'</span><span class="ckq-t">'+esc(x.q)+'</span></button>').join(""):'<div class="empty">No questions match.</div>')+'</div></div></div>';
+    (shown.length?shown.map(x=>'<button type="button" class="ckq'+(x.id===CKUI.item?" is-sel":"")+(done[x.id]!==undefined?" is-done":"")+'" data-ckq="'+esc(x.id)+'" data-qtext="'+esc(((x.code||"")+" "+(x.q||"")+" "+(x.hint||"")).toLowerCase())+'">'+
+      '<span class="ckq-code">'+(done[x.id]!==undefined?'<span class="ckq-tick" aria-label="addressed">✓</span>':'')+esc(x.code||"")+'</span><span class="ckq-t">'+esc(x.q)+
+      (done[x.id]!==undefined?'<span class="ckq-done">Addressed · '+esc(done[x.id])+'</span>':'')+'</span></button>').join(""):'<div class="empty">No questions match.</div>')+'</div></div></div>';
   h+='<div class="ckdetail" id="ckdetail"><b>'+esc(it.code||"")+' · '+esc(it.q||"No questions in this list yet.")+'</b><br><span class="ckhint">'+esc(it.hint||"")+'</span><br><span class="cksrc">'+esc(it.src||"")+'</span></div>';
   h+='<div class="capture-row full" style="margin-top:12px"><div class="f"><label>Answer</label>'+
     '<div class="ansrow" role="radiogroup" aria-label="Answer">'+CK_ANSWERS.map(a=>
@@ -1208,6 +1238,7 @@ function ckPicker(){
    '<div class="f"><label for="cksec">Section</label><select class="inp" id="cksec">'+secs.map(s=>'<option'+(aiSecOf(it)===s?" selected":"")+'>'+esc(s)+'</option>').join("")+'</select></div></div>';
   h+='<div class="capture-row full"><div class="f"><label for="cknote">Note (optional, joins the report sentence)</label>'+
     '<input class="inp" id="cknote" value="'+esc(CKUI.note||"")+'" placeholder="e.g. no test-set description found"></div></div>';
+  if(CKUI.flash){h+='<div class="ckflash" role="status">'+esc(CKUI.flash)+'</div>';CKUI.flash="";}
   h+='<div class="ckstatus" id="ckstatus">'+ckStatusText()+'</div>';
   h+='<div class="ckpreview" id="ckpreview">'+ckPreviewHTML()+'</div>';
   h+='<div style="margin-top:10px"><button type="button" class="btn" id="addCk">Add comment</button> '+
@@ -1692,7 +1723,7 @@ function wire(){
     if(pv)pv.innerHTML=ckPreviewHTML();}));
   Q("[data-ckcls]").forEach(b=>b.addEventListener("click",()=>{
     const v=b.getAttribute("data-ckcls");
-    CKUI.cls=(CKUI.cls===v?"":v);
+    CKUI.cls=v; /* radio: re-tapping the chosen weight keeps it (toggling off silently fell back to the suggestion) */
     Q("[data-ckcls]").forEach(x=>x.setAttribute("aria-pressed",x.getAttribute("data-ckcls")===CKUI.cls));
     ckRefreshDetail();}));
   const ckNote=F.querySelector("#cknote");
@@ -1718,6 +1749,12 @@ function wire(){
     if(!S.checklists.used.includes(sel))S.checklists.used.push(sel);
     S.core=S.core||[];
     CKUI.note="";CKUI.answer="No";
+    /* move on to the next unaddressed item so the list reads as a to-do that empties */
+    const doneNow=ckDoneMap(sel),all=ckItemsOf(sel);
+    const at=all.findIndex(x=>x.id===item.id);
+    const next=all.slice(at+1).concat(all.slice(0,at+1)).find(x=>doneNow[x.id]===undefined);
+    if(next){CKUI.item=next.id;}
+    CKUI.flash="✓ "+ckAbbr(sel)+" "+(item.code||"")+" addressed — "+((answer==="No"||answer==="Unclear")?"joins the report as "+cls.toUpperCase()+" · "+(sec||"General"):"answer "+answer+", stays out of the report");
     logHist("Checklist comment added","["+sel+" "+(item.code||"")+"] "+answer+" → "+cls);
     hitEvent("checklist","checklist_run");
     save();render();});
@@ -1774,8 +1811,8 @@ function wire(){
   Q("[data-sev-btn]").forEach(b=>b.addEventListener("click",()=>{
     const n=allComments().find(x=>x.id===b.getAttribute("data-id"));if(!n)return;
     const v=b.getAttribute("data-sev-btn");
-    if(sevOf(n)===v&&n.cls){n.cls="";}
-    else{n.cls=v;if(n.status==="rejected")n.status="keep";else if(!n.status||n.status==="raw")n.status="keep";}
+    /* radio, not toggle: re-tapping the lit weight used to untag the reading and drop it from the report */
+    n.cls=v;if(n.status==="rejected"||!n.status||n.status==="raw")n.status="keep";
     save();render();}));
   Q("[data-rej]").forEach(b=>b.addEventListener("click",()=>{
     const n=allComments().find(x=>x.id===b.getAttribute("data-rej"));
