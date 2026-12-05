@@ -999,10 +999,7 @@ const reportableLive=()=>live().filter(n=>{if(n.kind==="checklist"&&n.checklist)
 const ckCount=(ans)=>allComments().filter(c=>c.kind==="checklist"&&c.checklist&&c.checklist.answer===ans).length;
 const isCore=id=>(S.core||[]).includes(id);
 async function loadTpl(){
-  try{
-    const reg=await fetch("assets/checklists/registry.json",{cache:"no-store"});
-    if(reg.ok){const rj=await reg.json();if(Array.isArray(rj)&&rj.length)CK_REG=rj;}
-  }catch(e){}
+  /* iAIMS-only: the registry's other lists are intentionally not offered. */
   for(const r of CK_REG){
     try{
       const f=await fetch("assets/checklists/"+r.file,{cache:"no-store"});
@@ -1064,6 +1061,7 @@ function renderReading(){
 function ensureState(){
   if(!S||typeof S!=="object")S=base();
   if(!S.checklists)S.checklists={selected:"iaims",used:[]};
+  if(S.checklists.selected!=="iaims")S.checklists.selected="iaims";
   if(!Array.isArray(S.comments))S.comments=[];
   if(!Array.isArray(S.notes))S.notes=[];
   if(!Array.isArray(S.core))S.core=[];
@@ -1215,8 +1213,8 @@ function ckPicker(){
   const {sel,items,it}=ckSync();
   const q=(CKUI.q||"").toLowerCase();
   const shown=items.filter(x=>!q||((x.code||"")+" "+(x.q||"")+" "+(x.hint||"")).toLowerCase().includes(q));
-  h+='<div class="capture-row full" style="margin-top:12px"><div class="f"><label for="cklistsel">Checklist</label>'+
-    '<select class="inp" id="cklistsel">'+CK_REG.map(r=>'<option value="'+r.id+'"'+(sel===r.id?" selected":"")+'>'+esc(r.name)+(r.recommended?" — RECOMMENDED":"")+'</option>').join("")+'</select></div></div>';
+  h+='<div class="capture-row full" style="margin-top:12px"><div class="f"><label>Checklist</label>'+
+    '<div class="inp" style="background:var(--paper-2)">'+esc(ckListOf(sel).name)+' — RECOMMENDED</div></div></div>';
   h+='<div class="capture-row full"><div class="f"><label for="ckq">Find a question</label>'+
     '<input class="inp" id="ckq" placeholder="Type to filter, e.g. leakage, test set…" value="'+esc(CKUI.q||"")+'" autocomplete="off"></div></div>';
   h+='<div class="capture-row full"><div class="f"><label>Question — <span id="ckqcount">'+shown.length+'</span> of '+items.length+'</label>'+
@@ -1640,12 +1638,6 @@ function wire(){
   /* checklist composer (First read merge) — toggles update in place, no render, no focus loss */
   const ckTog=F.querySelector("[data-cktoggle]");
   if(ckTog)ckTog.addEventListener("click",()=>{S.checklists.open=!S.checklists.open;save();render();});
-  const ckSelEl=F.querySelector("#cklistsel");
-  if(ckSelEl)ckSelEl.addEventListener("change",()=>{
-    S.checklists.selected=ckSelEl.value;
-    const items=ckItemsOf(ckSelEl.value);
-    CKUI.item=(items[0]&&items[0].id)||"";CKUI._item=CKUI.item;CKUI.cls=(items[0]&&items[0].sev)||"major";
-    save();render();});
   const ckQ=F.querySelector("#ckq");
   if(ckQ)ckQ.addEventListener("input",()=>{
     CKUI.q=ckQ.value;
